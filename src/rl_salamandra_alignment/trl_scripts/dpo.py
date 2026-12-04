@@ -162,38 +162,27 @@ def main(script_args, training_args, model_args, dataset_args):
         peft_config=peft_config,
     )
 
-    # Inspect the actual dataset after TRL preprocessing.
-
-    print("\n========== RAW DATASET ==========")
-
     raw = train_dataset[0]
-    print("Columns:", list(raw.keys()))
+    prepared = trainer.train_dataset[0]
 
-    for key in ("prompt", "chosen", "rejected"):
-        if key in raw:
-            print(f"\n{key}:")
-            print(repr(raw[key])[:2000])
+    expected = tokenizer.apply_chat_template(
+        raw["prompt"],
+        tokenize=True,
+        add_generation_prompt=True,
+        enable_thinking=False,
+    )
 
-    print("\n========== PREPARED DATASET ==========")
+    actual = prepared["prompt_ids"]
 
-    example = trainer.train_dataset[0]
-    print("Columns:", list(example.keys()))
+    print("EXACT MATCH:", expected == actual)
+    print("EXPECTED LENGTH:", len(expected))
+    print("ACTUAL LENGTH:", len(actual))
 
-    for key in (
-            "prompt_ids",
-            "chosen_ids",
-            "rejected_ids",
-            "prompt_input_ids",
-            "chosen_input_ids",
-            "rejected_input_ids",
-    ):
-        ids = example.get(key)
+    print("\nEXPECTED END:")
+    print(repr(tokenizer.decode(expected[-12:])))
 
-        if isinstance(ids, list) and (
-            not ids or isinstance(ids[0], int)
-        ):
-            print(f"\n{key}:")
-            print(tokenizer.decode(ids, skip_special_tokens=False))
+    print("\nACTUAL END:")
+    print(repr(tokenizer.decode(actual[-12:])))
 
     trainer.model.print_trainable_parameters()
     trainer.train()
