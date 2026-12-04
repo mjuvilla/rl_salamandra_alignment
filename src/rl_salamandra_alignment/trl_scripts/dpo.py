@@ -170,19 +170,55 @@ def main(script_args, training_args, model_args, dataset_args):
         tokenize=True,
         add_generation_prompt=True,
         enable_thinking=False,
+        return_dict=True,
     )
 
-    actual = prepared["prompt_ids"]
+    # Extract actual token IDs, rather than the BatchEncoding object.
+    expected_ids = expected["input_ids"]
+    actual_ids = prepared["prompt_ids"]
 
-    print("EXACT MATCH:", expected == actual)
-    print("EXPECTED LENGTH:", len(expected))
-    print("ACTUAL LENGTH:", len(actual))
+    # Normalize possible tensors or batched outputs.
+    if hasattr(expected_ids, "tolist"):
+        expected_ids = expected_ids.tolist()
+
+    if hasattr(actual_ids, "tolist"):
+        actual_ids = actual_ids.tolist()
+
+    if expected_ids and isinstance(expected_ids[0], list):
+        expected_ids = expected_ids[0]
+
+    print("\n========== TOKEN COMPARISON ==========")
+
+    print("EXPECTED LENGTH:", len(expected_ids))
+    print("ACTUAL LENGTH:", len(actual_ids))
+
+    print("EXACT MATCH:", expected_ids == actual_ids)
 
     print("\nEXPECTED END:")
-    print(repr(tokenizer.decode(expected[-12:])))
+    print(repr(tokenizer.decode(
+        expected_ids[-20:],
+        skip_special_tokens=False
+    )))
 
     print("\nACTUAL END:")
-    print(repr(tokenizer.decode(actual[-12:])))
+    print(repr(tokenizer.decode(
+        actual_ids[-20:],
+        skip_special_tokens=False
+    )))
+
+    # If they differ, locate the first differing token.
+    if expected_ids != actual_ids:
+        common = min(len(expected_ids), len(actual_ids))
+
+        first_diff = next(
+            (i for i in range(common)
+             if expected_ids[i] != actual_ids[i]),
+            common
+        )
+
+        print("\nFIRST DIFFERENCE AT TOKEN:", first_diff)
+        print("EXPECTED TOKEN:", expected_ids[first_diff:first_diff + 1])
+        print("ACTUAL TOKEN:", actual_ids[first_diff:first_diff + 1])
 
     trainer.model.print_trainable_parameters()
     trainer.train()
