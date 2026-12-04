@@ -162,6 +162,39 @@ def main(script_args, training_args, model_args, dataset_args):
         peft_config=peft_config,
     )
 
+    # Inspect the actual dataset after TRL preprocessing.
+
+    print("\n========== RAW DATASET ==========")
+
+    raw = train_dataset[0]
+    print("Columns:", list(raw.keys()))
+
+    for key in ("prompt", "chosen", "rejected"):
+        if key in raw:
+            print(f"\n{key}:")
+            print(repr(raw[key])[:2000])
+
+    print("\n========== PREPARED DATASET ==========")
+
+    example = trainer.train_dataset[0]
+    print("Columns:", list(example.keys()))
+
+    for key in (
+            "prompt_ids",
+            "chosen_ids",
+            "rejected_ids",
+            "prompt_input_ids",
+            "chosen_input_ids",
+            "rejected_input_ids",
+    ):
+        ids = example.get(key)
+
+        if isinstance(ids, list) and (
+            not ids or isinstance(ids[0], int)
+        ):
+            print(f"\n{key}:")
+            print(tokenizer.decode(ids, skip_special_tokens=False))
+
     trainer.model.print_trainable_parameters()
     trainer.train()
 
